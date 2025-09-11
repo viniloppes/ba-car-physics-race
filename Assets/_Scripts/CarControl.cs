@@ -6,16 +6,19 @@ using UnityEngine;
 public class CarControl : MonoBehaviour
 {
     [Header("Car Properties")] public float motorTorque = 2000f;
-    [SerializeField]  private float brakeTorque = 2000f;
-    [SerializeField]  private float maxSpeed = 20f;
-    [SerializeField]  private float steeringRange = 30f;
-    [SerializeField]  private float steeringRangeAtMaxSpeed = 10f;
-    [SerializeField]  private float centreOfGravityOffset = -1f;
+    [SerializeField] private float brakeTorque = 2000f;
+    [SerializeField] private float maxSpeed = 20f;
+    [SerializeField] private float steeringRange = 30f;
+    [SerializeField] private float steeringRangeAtMaxSpeed = 10f;
+    [SerializeField] private float centreOfGravityOffset = -1f;
 
-    [SerializeField]  private float[] gearRatio = { 4.31F, 2.71F, 1.88F, 1.41F, 1.13F, 0.93F };
-    [SerializeField]  private float maxEngineRPM = 3000F;
-    [SerializeField]  private float minEngineRPM = 1000F;
-    
+    [SerializeField] private float[] gearRatio = { 4.31F, 2.71F, 1.88F, 1.41F, 1.13F, 0.93F };
+    [SerializeField] private float maxEngineRPM = 3000F;
+    [SerializeField] private float minEngineRPM = 1000F;
+
+    [SerializeField] private GameObject frontLight;
+    [SerializeField] private GameObject rearLight;
+
     private int currentGear = 0;
     private float engineRPM;
 
@@ -24,6 +27,9 @@ public class CarControl : MonoBehaviour
 
     private CarInputActions carControls; // Reference to the new input system
     private WheelControl[] motorizedWheels;
+
+    private bool isFrontLightActive = false;
+
     void Awake()
     {
         carControls = new CarInputActions(); // Initialize Input Actions
@@ -51,17 +57,26 @@ public class CarControl : MonoBehaviour
 
         // Get all wheel components attached to the car
         wheels = GetComponentsInChildren<WheelControl>();
-        
-        
-        motorizedWheels = wheels.Where(x => x.Motorized == true).ToArray();
+
+
+        // motorizedWheels = wheels.Where(x => x.Motorized == true).ToArray();
+
         // engineRPM = (motorizedWheels[0].WheelCollider.rpm + motorizedWheels[1].WheelCollider.rpm) / 2 *
         //             gearRatio[currentGear];
         // ShiftGears(wheel);
+        isFrontLightActive = false;
+        frontLight.SetActive(isFrontLightActive);
     }
 
     // FixedUpdate is called at a fixed time interval
     void FixedUpdate()
     {
+        if (Input.GetKeyUp(KeyCode.F))
+        {
+            isFrontLightActive = !isFrontLightActive;
+            frontLight.SetActive(isFrontLightActive);
+        }
+
         // Read the Vector2 input from the new Input System
         Vector2 inputVector = carControls.Car.Movement.ReadValue<Vector2>();
 
@@ -83,13 +98,14 @@ public class CarControl : MonoBehaviour
         // Determine if the player is accelerating or trying to reverse
         bool isAccelerating = Mathf.Sign(vInput) == Mathf.Sign(forwardSpeed);
 
-        if (motorizedWheels.Length > 0)
-        {
-            // Calcula a média do RPM de TODAS as rodas motorizadas de forma segura.
-            float averageRpm = motorizedWheels.Average(w => w.WheelCollider.rpm);
-            engineRPM = averageRpm * gearRatio[currentGear];
-        }
-  
+        // if (motorizedWheels.Length > 0)
+        // {
+        //     // Calcula a média do RPM de TODAS as rodas motorizadas de forma segura.
+        //     float averageRpm = motorizedWheels.Average(w => w.WheelCollider.rpm);
+        //     engineRPM = averageRpm * gearRatio[currentGear];
+        // }
+
+
         foreach (var wheel in wheels)
         {
             // Apply steering to wheels that support steering
@@ -98,15 +114,27 @@ public class CarControl : MonoBehaviour
                 wheel.WheelCollider.steerAngle = hInput * currentSteerRange;
             }
 
-            if (breakInput == false)
+            if (breakInput == true)
             {
+                wheel.WheelCollider.brakeTorque = brakeTorque;
+                if (rearLight != null)
+                {
+                    rearLight.SetActive(true);
+                }
+            }
+            else
+            {
+                if (rearLight != null)
+                {
+                    rearLight.SetActive(false);
+                }
+
                 if (isAccelerating)
                 {
                     // Apply torque to motorized wheels
-                    if (wheel.Motorized)
+                    if (wheel.Steerable)
                     {
-                     
-                        wheel.WheelCollider.motorTorque = (currentMotorTorque / gearRatio[currentGear]) * vInput;
+                        wheel.WheelCollider.motorTorque = vInput * currentMotorTorque;
                     }
 
                     // Release brakes when accelerating
@@ -119,12 +147,9 @@ public class CarControl : MonoBehaviour
                     wheel.WheelCollider.brakeTorque = Mathf.Abs(vInput) * brakeTorque;
                 }
             }
-            else
-            {
-                wheel.WheelCollider.brakeTorque = brakeTorque;
-            }
         }
     }
+
 
     private void ShiftGears()
     {
