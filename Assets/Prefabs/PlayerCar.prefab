@@ -428,7 +428,7 @@ MeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 74196cf5d503c14488ae1ef1dbc6c9a4, type: 2}
+  - {fileID: 2100000, guid: 0e7c0943cbe06db46a2c63956a9286b8, type: 2}
   - {fileID: 2100000, guid: ab035d7682921704a9015ac353311d57, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
@@ -458,7 +458,7 @@ MeshCollider:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 3109544348180076351}
-  m_Material: {fileID: 0}
+  m_Material: {fileID: 13400000, guid: 2514be139b22516448b05f66ab5fe165, type: 2}
   m_IncludeLayers:
     serializedVersion: 2
     m_Bits: 0
@@ -1351,7 +1351,7 @@ GameObject:
   - component: {fileID: 7020453272017229800}
   m_Layer: 0
   m_Name: PlayerCar
-  m_TagString: Untagged
+  m_TagString: Player
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
@@ -1415,7 +1415,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   motorTorque: 5000
-  brakeTorque: 2000
+  brakeTorque: 5000
   maxSpeed: 20
   steeringRange: 30
   steeringRangeAtMaxSpeed: 30
@@ -1429,6 +1429,8 @@ MonoBehaviour:
   - 0.93
   maxEngineRPM: 5000
   minEngineRPM: 1000
+  frontLight: {fileID: 2907709495820213351}
+  rearLight: {fileID: 8738800581489182077}
 --- !u!1 &7020251646001231352
 GameObject:
   m_ObjectHideFlags: 0

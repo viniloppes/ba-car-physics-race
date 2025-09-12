@@ -20,15 +20,16 @@ public class CarControl : MonoBehaviour
     [SerializeField] private GameObject rearLight;
 
     private int currentGear = 0;
-    private float engineRPM;
-
+    private float _engineRPM;
     private WheelControl[] wheels;
-    private Rigidbody rigidBody;
-
+    private Rigidbody _rigidBody;
     private CarInputActions carControls; // Reference to the new input system
     private WheelControl[] motorizedWheels;
-
     private bool isFrontLightActive = false;
+
+    public Rigidbody RigidBody => _rigidBody;
+    public float EngineRPM => _engineRPM;
+    public float CurrentGear => currentGear;
 
     void Awake()
     {
@@ -48,18 +49,18 @@ public class CarControl : MonoBehaviour
     // Start is called before the first frame update
     void Start()
     {
-        rigidBody = GetComponent<Rigidbody>();
+        _rigidBody = GetComponent<Rigidbody>();
 
         // Adjust center of mass to improve stability and prevent rolling
-        Vector3 centerOfMass = rigidBody.centerOfMass;
+        Vector3 centerOfMass = _rigidBody.centerOfMass;
         centerOfMass.y += centreOfGravityOffset;
-        rigidBody.centerOfMass = centerOfMass;
+        _rigidBody.centerOfMass = centerOfMass;
 
         // Get all wheel components attached to the car
         wheels = GetComponentsInChildren<WheelControl>();
 
 
-        // motorizedWheels = wheels.Where(x => x.Motorized == true).ToArray();
+        motorizedWheels = wheels.Where(x => x.Motorized == true).ToArray();
 
         // engineRPM = (motorizedWheels[0].WheelCollider.rpm + motorizedWheels[1].WheelCollider.rpm) / 2 *
         //             gearRatio[currentGear];
@@ -71,12 +72,22 @@ public class CarControl : MonoBehaviour
     // FixedUpdate is called at a fixed time interval
     void FixedUpdate()
     {
-        if (Input.GetKeyUp(KeyCode.F))
+        if (Input.GetKeyDown(KeyCode.F))
         {
             isFrontLightActive = !isFrontLightActive;
             frontLight.SetActive(isFrontLightActive);
         }
 
+        
+        if (motorizedWheels.Length > 0)
+        {
+            // Calcula a média do RPM de TODAS as rodas motorizadas de forma segura.
+            float averageRpm = motorizedWheels.Average(w => w.WheelCollider.rpm);
+            _engineRPM = averageRpm * gearRatio[currentGear];
+        }
+        ShiftGears();
+        
+        
         // Read the Vector2 input from the new Input System
         Vector2 inputVector = carControls.Car.Movement.ReadValue<Vector2>();
 
@@ -88,7 +99,7 @@ public class CarControl : MonoBehaviour
         float hInput = inputVector.x; // Steering input
 
         // Calculate current speed along the car's forward axis
-        float forwardSpeed = Vector3.Dot(transform.forward, rigidBody.linearVelocity);
+        float forwardSpeed = Vector3.Dot(transform.forward, _rigidBody.linearVelocity);
         float speedFactor = Mathf.InverseLerp(0, maxSpeed, Mathf.Abs(forwardSpeed)); // Normalized speed factor
 
         // Reduce motor torque and steering at high speeds for better handling
@@ -98,13 +109,8 @@ public class CarControl : MonoBehaviour
         // Determine if the player is accelerating or trying to reverse
         bool isAccelerating = Mathf.Sign(vInput) == Mathf.Sign(forwardSpeed);
 
-        // if (motorizedWheels.Length > 0)
-        // {
-        //     // Calcula a média do RPM de TODAS as rodas motorizadas de forma segura.
-        //     float averageRpm = motorizedWheels.Average(w => w.WheelCollider.rpm);
-        //     engineRPM = averageRpm * gearRatio[currentGear];
-        // }
 
+   
 
         foreach (var wheel in wheels)
         {
@@ -134,7 +140,8 @@ public class CarControl : MonoBehaviour
                     // Apply torque to motorized wheels
                     if (wheel.Steerable)
                     {
-                        wheel.WheelCollider.motorTorque = vInput * currentMotorTorque;
+                        wheel.WheelCollider.motorTorque =
+                            (motorTorque / gearRatio[currentGear]) * vInput; // vInput * currentMotorTorque;
                     }
 
                     // Release brakes when accelerating
@@ -153,12 +160,12 @@ public class CarControl : MonoBehaviour
 
     private void ShiftGears()
     {
-        if (engineRPM >= maxEngineRPM)
+        if (_engineRPM >= maxEngineRPM)
         {
             var appropriateGear = currentGear;
             for (var i = 0; i < gearRatio.Length; i++)
             {
-                if (engineRPM * gearRatio[i] < maxEngineRPM)
+                if (_engineRPM * gearRatio[i] < maxEngineRPM)
                 {
                     appropriateGear = i;
                     break;
@@ -168,12 +175,12 @@ public class CarControl : MonoBehaviour
             currentGear = appropriateGear;
         }
 
-        if (engineRPM <= minEngineRPM)
+        if (_engineRPM <= minEngineRPM)
         {
             var appropriateGear = currentGear;
             for (var j = gearRatio.Length - 1; j >= 0; j--)
             {
-                if (engineRPM * gearRatio[j] > minEngineRPM)
+                if (_engineRPM * gearRatio[j] > minEngineRPM)
                 {
                     appropriateGear = j;
                     break;
